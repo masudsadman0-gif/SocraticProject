@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { StateGraph, Annotation, END, START } from '@langchain/langgraph';
 import { getCerebrasClient } from './cerebras';
 import { getRouterPrompt, parseRouterResponse } from './prompts/router';

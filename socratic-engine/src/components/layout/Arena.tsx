@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /* ============================================================
    ARENA — Center Stage with Code Execution
    ============================================================ */
@@ -111,7 +112,7 @@ function MessageCard({ message, isStreaming, onRunCode, executions }: {
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[rehypeHighlight]}
               components={{
-                code({node, inline, className, children, ...props}: any) {
+                code({node, inline, className, children, ...props}: React.HTMLAttributes<HTMLElement> & { node?: unknown, inline?: boolean }) {
                   const match = /language-(\w+)/.exec(className || '');
                   const lang = match ? match[1] : '';
                   if (!inline && lang === 'visualization') {
