@@ -9,8 +9,8 @@ import { useCodeExecution, type ExecutionState } from '@/hooks/useCodeExecution'
 import type { Message } from '@/lib/types';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bot, User, Play, Sparkles, Scale, Send, Paperclip, Check, X, FileText,
-  Terminal, Lightbulb, Zap, Combine, Menu, Eye
+  Bot, Play, Sparkles, Scale, Send, Paperclip, Check, X, FileText,
+  Terminal, Lightbulb, Combine, Menu, Eye
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -111,7 +111,7 @@ function MessageCard({ message, isStreaming, onRunCode, executions }: {
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[rehypeHighlight]}
               components={{
-                code({node, inline, className, children, ...props}: any) {
+                code({ inline, className, children, ...props}: React.HTMLAttributes<HTMLElement> & { inline?: boolean }) {
                   const match = /language-(\w+)/.exec(className || '');
                   const lang = match ? match[1] : '';
                   if (!inline && lang === 'visualization') {
