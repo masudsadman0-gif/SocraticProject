@@ -27,8 +27,7 @@ export const SocraticStateAnnotation = Annotation.Root({
     reducer: (x, y) => y,
     default: () => ({ classification: 'interrogate', confidence: 1, reasoning: '' }),
   }),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  sentimentFlags: Annotation<any>({
+  sentimentFlags: Annotation<Record<string, unknown> | null>({
     reducer: (x, y) => y,
     default: () => null,
   }),
@@ -52,7 +51,7 @@ const routerNode = async (state: typeof SocraticStateAnnotation.State) => {
   const routerConfig = getRouterPrompt(state.lastUserMessage);
   const client = getCerebrasClient();
   try {
-    const res: any = await client.chat.completions.create({
+    const res: Record<string, unknown> = await client.chat.completions.create({
       model: routerConfig.model,
       messages: [
         { role: 'system', content: routerConfig.systemPrompt },
@@ -61,7 +60,7 @@ const routerNode = async (state: typeof SocraticStateAnnotation.State) => {
       temperature: routerConfig.temperature,
       max_tokens: routerConfig.maxTokens,
     });
-    const content = res.choices?.[0]?.message?.content || '';
+    const content = (res.choices as Array<{message?: {content?: string}}>)?.[0]?.message?.content || '';
     return { routing: parseRouterResponse(content) };
   } catch {
     return { routing: { classification: 'interrogate', confidence: 0, reasoning: 'fallback' } };
@@ -75,7 +74,7 @@ const sentimentNode = async (state: typeof SocraticStateAnnotation.State) => {
   const sentimentConfig = getSentimentPrompt(recentMessages);
   const client = getCerebrasClient();
   try {
-    const res: any = await client.chat.completions.create({
+    const res: Record<string, unknown> = await client.chat.completions.create({
       model: sentimentConfig.model,
       messages: [
         { role: 'system', content: sentimentConfig.systemPrompt },
@@ -84,7 +83,8 @@ const sentimentNode = async (state: typeof SocraticStateAnnotation.State) => {
       temperature: sentimentConfig.temperature,
       max_tokens: sentimentConfig.maxTokens,
     });
-    return { sentimentFlags: parseSentimentResponse(res.choices?.[0]?.message?.content || '') };
+    const content = (res.choices as Array<{message?: {content?: string}}>)?.[0]?.message?.content || '';
+    return { sentimentFlags: parseSentimentResponse(content) };
   } catch {
     return {};
   }
@@ -93,13 +93,15 @@ const sentimentNode = async (state: typeof SocraticStateAnnotation.State) => {
 const gatherNode = () => ({});
 
 const decideNextStep = (state: typeof SocraticStateAnnotation.State) => {
-  if (state.sentimentFlags?.should_intervene) return 'realign';
+  if (state.sentimentFlags && typeof state.sentimentFlags === 'object' && 'should_intervene' in state.sentimentFlags && state.sentimentFlags.should_intervene) return 'realign';
   return 'agent';
 };
 
-const agentNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
+const agentNode = async (state: typeof SocraticStateAnnotation.State, config?: import('@langchain/core/runnables').RunnableConfig) => {
   const { routing, lastUserMessage, retrievedContext, messages } = state;
-  const { controller, encoder } = config.configurable || {};
+  const configurable = config?.configurable as Record<string, unknown> | undefined;
+  const controller = configurable?.controller as ReadableStreamDefaultController | undefined;
+  const encoder = configurable?.encoder as TextEncoder | undefined;
 
   let promptConfig;
   let agentType = 'interrogator';
@@ -138,7 +140,7 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
   const client = getCerebrasClient();
 
   try {
-    const stream: any = await client.chat.completions.create({
+    const stream: AsyncIterable<Record<string, unknown>> = await client.chat.completions.create({
       model: promptConfig.model,
       messages: [
         { role: 'system', content: promptConfig.systemPrompt },
@@ -152,7 +154,7 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
 
     let fullResponse = '';
     for await (const chunk of stream) {
-      const content = chunk.choices?.[0]?.delta?.content || '';
+      const content = (chunk.choices as Array<{delta?: {content?: string}}>)?.[0]?.delta?.content || '';
       if (content) {
         fullResponse += content;
         if (controller && encoder) {
@@ -167,8 +169,10 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
   }
 };
 
-const realignNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
-  const { controller, encoder } = config.configurable || {};
+const realignNode = async (state: typeof SocraticStateAnnotation.State, config?: import('@langchain/core/runnables').RunnableConfig) => {
+  const configurable = config?.configurable as Record<string, unknown> | undefined;
+  const controller = configurable?.controller as ReadableStreamDefaultController | undefined;
+  const encoder = configurable?.encoder as TextEncoder | undefined;
   if (controller && encoder) {
     controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'metadata', agent: 'sentiment', variant: 'sentiment' })}\n\n`));
   }
@@ -183,7 +187,7 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
   let fullResponse = '';
   try {
     const { compressedHistory } = compressHistory(state.messages);
-    const stream: any = await client.chat.completions.create({
+    const stream: AsyncIterable<Record<string, unknown>> = await client.chat.completions.create({
       model: promptConfig.model,
       messages: [
         { role: 'system', content: promptConfig.systemPrompt },
@@ -196,7 +200,7 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
     });
 
     for await (const chunk of stream) {
-      const content = chunk.choices?.[0]?.delta?.content || '';
+      const content = (chunk.choices as Array<{delta?: {content?: string}}>)?.[0]?.delta?.content || '';
       if (content) {
         fullResponse += content;
         if (controller && encoder) {
@@ -210,13 +214,15 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
   return { finalResponse: fullResponse };
 };
 
-const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
-  const { controller, encoder } = config.configurable || {};
+const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config?: import('@langchain/core/runnables').RunnableConfig) => {
+  const configurable = config?.configurable as Record<string, unknown> | undefined;
+  const controller = configurable?.controller as ReadableStreamDefaultController | undefined;
+  const encoder = configurable?.encoder as TextEncoder | undefined;
   if (state.finalResponse.length > 50) {
     try {
       const resonanceConfig = getResonanceDetectorPrompt(state.finalResponse, state.lastUserMessage);
       const client = getCerebrasClient();
-      const res: any = await client.chat.completions.create({
+      const res: Record<string, unknown> = await client.chat.completions.create({
         model: resonanceConfig.model,
         messages: [
           { role: 'system', content: resonanceConfig.systemPrompt },
@@ -225,7 +231,8 @@ const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config
         temperature: resonanceConfig.temperature,
         max_tokens: resonanceConfig.maxTokens,
       });
-      const detection = parseResonanceDetection(res.choices?.[0]?.message?.content || '');
+      const content = (res.choices as Array<{message?: {content?: string}}>)?.[0]?.message?.content || '';
+      const detection = parseResonanceDetection(content);
       if (detection?.detected && detection.sourceDomain && detection.targetDomain) {
         const analogyData = {
           id: `analogy-${Date.now()}`,
@@ -238,7 +245,7 @@ const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config
            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done', analogyData })}\n\n`));    
         }
       }
-    } catch(e) {}
+    } catch {}
   }
   return {};
 };
