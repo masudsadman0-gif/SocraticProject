@@ -20,7 +20,7 @@
     "multer": "^2.1.1",
     "next": "16.2.4",
     "pdf-parse": "^1.1.1",
-    "pyodide": "^0.27.7",
+    "pyodide": "^0.26.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-markdown": "^10.1.0",
@@ -38,6 +38,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vfile-message": "^4.0.3"
   }
 }
