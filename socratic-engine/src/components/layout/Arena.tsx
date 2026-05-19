@@ -9,8 +9,8 @@ import { useCodeExecution, type ExecutionState } from '@/hooks/useCodeExecution'
 import type { Message } from '@/lib/types';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bot, User, Play, Sparkles, Scale, Send, Paperclip, Check, X, FileText,
-  Terminal, Lightbulb, Zap, Combine, Menu, Eye
+  Bot, Play, Sparkles, Scale, Send, Paperclip, Check, X, FileText,
+  Terminal, Lightbulb, Combine, Menu, Eye
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -111,13 +111,15 @@ function MessageCard({ message, isStreaming, onRunCode, executions }: {
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[rehypeHighlight]}
               components={{
-                code({node, inline, className, children, ...props}: any) {
+                code(props) {
+                  const { children, className, ...rest } = props as React.HTMLAttributes<HTMLElement> & { node?: unknown; inline?: boolean };
                   const match = /language-(\w+)/.exec(className || '');
                   const lang = match ? match[1] : '';
-                  if (!inline && lang === 'visualization') {
+                  const isInline = !match;
+                  if (!isInline && lang === 'visualization') {
                     return <Simulation code={String(children)} />;
                   }
-                  if (!inline && match) {
+                  if (!isInline && match) {
                     const id = `codeblock-${Math.random().toString(36).slice(2, 9)}`;
                     const codeString = String(children).replace(/\n$/, '');
                     return (
@@ -131,13 +133,13 @@ function MessageCard({ message, isStreaming, onRunCode, executions }: {
                             <Play size={12} className="mr-1 inline" /> Run
                           </button>
                         </div>
-                        <pre className={className} {...props}>
-                          <code>{children}</code>
+                        <pre className={className}>
+                          <code {...rest}>{children}</code>
                         </pre>
                       </div>
                     );
                   }
-                  return <code className={className} {...props}>{children}</code>;
+                  return <code className={className} {...rest}>{children}</code>;
                 }
               }}
             >
