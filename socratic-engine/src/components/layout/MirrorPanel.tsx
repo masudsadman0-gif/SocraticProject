@@ -10,7 +10,7 @@
 import { useSessionStore } from '@/stores/sessionStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Download, Link2, Layers, BookMarked } from 'lucide-react';
-import { cn } from '@/lib/utils';
+
 
 function downloadMarkdown(content: string, filename: string) {
   const blob = new Blob([content], { type: 'text/markdown' });
