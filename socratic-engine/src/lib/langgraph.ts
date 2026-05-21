@@ -27,8 +27,7 @@ export const SocraticStateAnnotation = Annotation.Root({
     reducer: (x, y) => y,
     default: () => ({ classification: 'interrogate', confidence: 1, reasoning: '' }),
   }),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  sentimentFlags: Annotation<any>({
+  sentimentFlags: Annotation<{should_intervene: boolean} | null>({
     reducer: (x, y) => y,
     default: () => null,
   }),
@@ -52,7 +51,7 @@ const routerNode = async (state: typeof SocraticStateAnnotation.State) => {
   const routerConfig = getRouterPrompt(state.lastUserMessage);
   const client = getCerebrasClient();
   try {
-    const res: any = await client.chat.completions.create({
+    const res = await client.chat.completions.create({
       model: routerConfig.model,
       messages: [
         { role: 'system', content: routerConfig.systemPrompt },
@@ -61,6 +60,7 @@ const routerNode = async (state: typeof SocraticStateAnnotation.State) => {
       temperature: routerConfig.temperature,
       max_tokens: routerConfig.maxTokens,
     });
+    // @ts-expect-error type mismatches in cerebras client
     const content = res.choices?.[0]?.message?.content || '';
     return { routing: parseRouterResponse(content) };
   } catch {
@@ -75,7 +75,7 @@ const sentimentNode = async (state: typeof SocraticStateAnnotation.State) => {
   const sentimentConfig = getSentimentPrompt(recentMessages);
   const client = getCerebrasClient();
   try {
-    const res: any = await client.chat.completions.create({
+    const res = await client.chat.completions.create({
       model: sentimentConfig.model,
       messages: [
         { role: 'system', content: sentimentConfig.systemPrompt },
@@ -84,6 +84,7 @@ const sentimentNode = async (state: typeof SocraticStateAnnotation.State) => {
       temperature: sentimentConfig.temperature,
       max_tokens: sentimentConfig.maxTokens,
     });
+    // @ts-expect-error type mismatches in cerebras client
     return { sentimentFlags: parseSentimentResponse(res.choices?.[0]?.message?.content || '') };
   } catch {
     return {};
@@ -97,7 +98,7 @@ const decideNextStep = (state: typeof SocraticStateAnnotation.State) => {
   return 'agent';
 };
 
-const agentNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
+const agentNode = async (state: typeof SocraticStateAnnotation.State, config: import('@langchain/core/runnables').RunnableConfig) => {
   const { routing, lastUserMessage, retrievedContext, messages } = state;
   const { controller, encoder } = config.configurable || {};
 
@@ -138,7 +139,7 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
   const client = getCerebrasClient();
 
   try {
-    const stream: any = await client.chat.completions.create({
+    const stream = await client.chat.completions.create({
       model: promptConfig.model,
       messages: [
         { role: 'system', content: promptConfig.systemPrompt },
@@ -152,6 +153,7 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
 
     let fullResponse = '';
     for await (const chunk of stream) {
+      // @ts-expect-error type mismatches in cerebras client
       const content = chunk.choices?.[0]?.delta?.content || '';
       if (content) {
         fullResponse += content;
@@ -167,7 +169,7 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
   }
 };
 
-const realignNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
+const realignNode = async (state: typeof SocraticStateAnnotation.State, config: import('@langchain/core/runnables').RunnableConfig) => {
   const { controller, encoder } = config.configurable || {};
   if (controller && encoder) {
     controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'metadata', agent: 'sentiment', variant: 'sentiment' })}\n\n`));
@@ -183,7 +185,7 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
   let fullResponse = '';
   try {
     const { compressedHistory } = compressHistory(state.messages);
-    const stream: any = await client.chat.completions.create({
+    const stream = await client.chat.completions.create({
       model: promptConfig.model,
       messages: [
         { role: 'system', content: promptConfig.systemPrompt },
@@ -196,6 +198,7 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
     });
 
     for await (const chunk of stream) {
+      // @ts-expect-error type mismatches in cerebras client
       const content = chunk.choices?.[0]?.delta?.content || '';
       if (content) {
         fullResponse += content;
@@ -210,13 +213,13 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
   return { finalResponse: fullResponse };
 };
 
-const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
+const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config: import('@langchain/core/runnables').RunnableConfig) => {
   const { controller, encoder } = config.configurable || {};
   if (state.finalResponse.length > 50) {
     try {
       const resonanceConfig = getResonanceDetectorPrompt(state.finalResponse, state.lastUserMessage);
       const client = getCerebrasClient();
-      const res: any = await client.chat.completions.create({
+      const res = await client.chat.completions.create({
         model: resonanceConfig.model,
         messages: [
           { role: 'system', content: resonanceConfig.systemPrompt },
@@ -225,6 +228,7 @@ const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config
         temperature: resonanceConfig.temperature,
         max_tokens: resonanceConfig.maxTokens,
       });
+      // @ts-expect-error type mismatches in cerebras client
       const detection = parseResonanceDetection(res.choices?.[0]?.message?.content || '');
       if (detection?.detected && detection.sourceDomain && detection.targetDomain) {
         const analogyData = {
@@ -238,7 +242,9 @@ const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config
            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done', analogyData })}\n\n`));    
         }
       }
-    } catch(e) {}
+    } catch {
+      // ignore
+    }
   }
   return {};
 };
