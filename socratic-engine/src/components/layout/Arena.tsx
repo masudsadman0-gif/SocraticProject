@@ -9,8 +9,8 @@ import { useCodeExecution, type ExecutionState } from '@/hooks/useCodeExecution'
 import type { Message } from '@/lib/types';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bot, User, Play, Sparkles, Scale, Send, Paperclip, Check, X, FileText,
-  Terminal, Lightbulb, Zap, Combine, Menu, Eye
+  Bot, Play, Sparkles, Scale, Send, Paperclip, Check, X, FileText,
+  Terminal, Lightbulb, Combine, Menu, Eye
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -111,7 +111,8 @@ function MessageCard({ message, isStreaming, onRunCode, executions }: {
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[rehypeHighlight]}
               components={{
-                code({node, inline, className, children, ...props}: any) {
+                // @ts-expect-error Disable TS error for untyped props
+                code({inline, className, children, ...props}) {
                   const match = /language-(\w+)/.exec(className || '');
                   const lang = match ? match[1] : '';
                   if (!inline && lang === 'visualization') {
@@ -120,6 +121,7 @@ function MessageCard({ message, isStreaming, onRunCode, executions }: {
                   if (!inline && match) {
                     const id = `codeblock-${Math.random().toString(36).slice(2, 9)}`;
                     const codeString = String(children).replace(/\n$/, '');
+                    const { ref, ...rest } = props as any; // eslint-disable-line
                     return (
                       <div className="code-block-wrapper" data-lang={lang} data-block-id={id}>
                         <div className="code-block-header">
@@ -131,13 +133,14 @@ function MessageCard({ message, isStreaming, onRunCode, executions }: {
                             <Play size={12} className="mr-1 inline" /> Run
                           </button>
                         </div>
-                        <pre className={className} {...props}>
+                        <pre className={className} {...rest}>
                           <code>{children}</code>
                         </pre>
                       </div>
                     );
                   }
-                  return <code className={className} {...props}>{children}</code>;
+                  const { ref, ...rest } = props as any; // eslint-disable-line
+                  return <code className={className} {...rest}>{children}</code>;
                 }
               }}
             >
