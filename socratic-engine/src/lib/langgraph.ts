@@ -1,4 +1,5 @@
 import { StateGraph, Annotation, END, START } from '@langchain/langgraph';
+import type { RunnableConfig } from '@langchain/core/runnables';
 import { getCerebrasClient } from './cerebras';
 import { getRouterPrompt, parseRouterResponse } from './prompts/router';
 import { getPrototyperPrompt } from './prompts/prototyper';
@@ -52,6 +53,7 @@ const routerNode = async (state: typeof SocraticStateAnnotation.State) => {
   const routerConfig = getRouterPrompt(state.lastUserMessage);
   const client = getCerebrasClient();
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res: any = await client.chat.completions.create({
       model: routerConfig.model,
       messages: [
@@ -75,6 +77,7 @@ const sentimentNode = async (state: typeof SocraticStateAnnotation.State) => {
   const sentimentConfig = getSentimentPrompt(recentMessages);
   const client = getCerebrasClient();
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res: any = await client.chat.completions.create({
       model: sentimentConfig.model,
       messages: [
@@ -97,9 +100,9 @@ const decideNextStep = (state: typeof SocraticStateAnnotation.State) => {
   return 'agent';
 };
 
-const agentNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
+const agentNode = async (state: typeof SocraticStateAnnotation.State, config: RunnableConfig) => {
   const { routing, lastUserMessage, retrievedContext, messages } = state;
-  const { controller, encoder } = config.configurable || {};
+  const { controller, encoder } = (config.configurable as { controller?: ReadableStreamDefaultController, encoder?: TextEncoder }) || {};
 
   let promptConfig;
   let agentType = 'interrogator';
@@ -138,6 +141,7 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
   const client = getCerebrasClient();
 
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const stream: any = await client.chat.completions.create({
       model: promptConfig.model,
       messages: [
@@ -151,7 +155,8 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
     });
 
     let fullResponse = '';
-    for await (const chunk of stream) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for await (const chunk of stream as any) {
       const content = chunk.choices?.[0]?.delta?.content || '';
       if (content) {
         fullResponse += content;
@@ -167,8 +172,8 @@ const agentNode = async (state: typeof SocraticStateAnnotation.State, config: an
   }
 };
 
-const realignNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
-  const { controller, encoder } = config.configurable || {};
+const realignNode = async (state: typeof SocraticStateAnnotation.State, config: RunnableConfig) => {
+  const { controller, encoder } = (config.configurable as { controller?: ReadableStreamDefaultController, encoder?: TextEncoder }) || {};
   if (controller && encoder) {
     controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'metadata', agent: 'sentiment', variant: 'sentiment' })}\n\n`));
   }
@@ -183,6 +188,7 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
   let fullResponse = '';
   try {
     const { compressedHistory } = compressHistory(state.messages);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const stream: any = await client.chat.completions.create({
       model: promptConfig.model,
       messages: [
@@ -195,7 +201,8 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
       stream: true,
     });
 
-    for await (const chunk of stream) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for await (const chunk of stream as any) {
       const content = chunk.choices?.[0]?.delta?.content || '';
       if (content) {
         fullResponse += content;
@@ -210,12 +217,13 @@ const realignNode = async (state: typeof SocraticStateAnnotation.State, config: 
   return { finalResponse: fullResponse };
 };
 
-const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config: any) => {
-  const { controller, encoder } = config.configurable || {};
+const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config: RunnableConfig) => {
+  const { controller, encoder } = (config.configurable as { controller?: ReadableStreamDefaultController, encoder?: TextEncoder }) || {};
   if (state.finalResponse.length > 50) {
     try {
       const resonanceConfig = getResonanceDetectorPrompt(state.finalResponse, state.lastUserMessage);
       const client = getCerebrasClient();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res: any = await client.chat.completions.create({
         model: resonanceConfig.model,
         messages: [
@@ -238,7 +246,7 @@ const resonanceNode = async (state: typeof SocraticStateAnnotation.State, config
            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done', analogyData })}\n\n`));    
         }
       }
-    } catch(e) {}
+    } catch {}
   }
   return {};
 };
