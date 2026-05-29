@@ -25,6 +25,7 @@ export function Simulation({ code }: { code: string }) {
     updateSize();
     window.addEventListener('resize', updateSize);
 
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     let animationId: number;
 
     try {
