@@ -25,8 +25,6 @@ export function Simulation({ code }: { code: string }) {
     updateSize();
     window.addEventListener('resize', updateSize);
 
-    let animationId: number;
-
     try {
       // Execute the visualization code
       // It expects a function init(canvas)
